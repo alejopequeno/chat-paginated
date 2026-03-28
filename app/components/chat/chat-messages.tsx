@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useCallback } from "react"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { useChatContext } from "@/app/hooks/use-chat-context"
 import { groupMessages } from "@/app/lib/group-messages"
 import { ChatLoading } from "./chat-loading"
@@ -46,27 +45,28 @@ export function ChatMessages() {
   }, [setupObserver])
 
   return (
-    <ScrollArea className="flex-1" viewportRef={meta.containerRef}>
-      <div className="flex flex-col-reverse px-4 pb-4">
-        <div className="flex flex-col">
-          {/* Sentinel for loading older messages */}
-          <div ref={sentinelRef} className="h-px" />
+    <div
+      ref={meta.containerRef}
+      className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 pb-4"
+    >
+      <div className="flex flex-col">
+        {/* Sentinel for loading older messages */}
+        <div ref={sentinelRef} className="h-px" />
 
-          {state.isLoadingOlder && <ChatLoading />}
+        {state.isLoadingOlder && <ChatLoading />}
 
-          {items.map((item, index) =>
-            item.type === "separator" ? (
-              <ChatDateSeparator key={`sep-${index}`} label={item.label} />
-            ) : (
-              <ChatBubble
-                key={item.message.id}
-                message={item.message}
-                position={item.position}
-              />
-            )
-          )}
-        </div>
+        {items.map((item, index) =>
+          item.type === "separator" ? (
+            <ChatDateSeparator key={`sep-${index}`} label={item.label} />
+          ) : (
+            <ChatBubble
+              key={item.message.id}
+              message={item.message}
+              position={item.position}
+            />
+          )
+        )}
       </div>
-    </ScrollArea>
+    </div>
   )
 }

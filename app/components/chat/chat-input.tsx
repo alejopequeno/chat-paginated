@@ -16,12 +16,11 @@ export function ChatInput() {
     actions.sendMessage(trimmed)
     setText("")
 
-    // Auto-scroll to bottom (in column-reverse, top = bottom)
+    // Auto-scroll to bottom (in column-reverse, scrollTop 0 = visual bottom)
     requestAnimationFrame(() => {
       const container = meta.containerRef.current
       if (container) {
-        const viewport = container.querySelector("[data-radix-scroll-area-viewport]")
-        viewport?.scrollTo({ top: viewport.scrollHeight, behavior: "smooth" })
+        container.scrollTop = container.scrollHeight
       }
     })
   }
