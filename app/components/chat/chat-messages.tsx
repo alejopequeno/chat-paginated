@@ -29,16 +29,15 @@ export function ChatMessages() {
     const track = () => {
       const container = meta.containerRef.current
       if (container && isTrackingRef.current) {
-        distanceFromBottomRef.current =
-          container.scrollHeight - container.scrollTop - container.clientHeight
+        // In column-reverse, scrollTop is 0 at bottom and negative going up
+        distanceFromBottomRef.current = -container.scrollTop
         rafIdRef.current = requestAnimationFrame(track)
       }
     }
 
     const container = meta.containerRef.current
     if (container) {
-      distanceFromBottomRef.current =
-        container.scrollHeight - container.scrollTop - container.clientHeight
+      distanceFromBottomRef.current = -container.scrollTop
     }
 
     rafIdRef.current = requestAnimationFrame(track)
@@ -59,8 +58,9 @@ export function ChatMessages() {
 
   // After new messages render, restore scroll position
   useLayoutEffect(() => {
+    const container = meta.containerRef.current
+
     if (!hasLoadedFirstPageRef.current) {
-      // First page just loaded — let column-reverse handle positioning
       if (!state.isLoadingOlder && state.messages.length > 0) {
         hasLoadedFirstPageRef.current = true
       }
@@ -68,11 +68,8 @@ export function ChatMessages() {
     }
 
     if (!state.isLoadingOlder && distanceFromBottomRef.current !== null) {
-      const container = meta.containerRef.current
       if (container) {
-        // Restore: place the user at the same distance from the bottom
-        container.scrollTop =
-          container.scrollHeight - container.clientHeight - distanceFromBottomRef.current
+        container.scrollTop = -distanceFromBottomRef.current
       }
 
       stopTracking()
