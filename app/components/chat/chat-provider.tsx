@@ -20,8 +20,8 @@ export function ChatProvider({ currentUserId, children }: ChatProviderProps) {
 
   const fetchMessages = useCallback(async (cursor: string | null) => {
     const url = cursor
-      ? `/api/messages?cursor=${cursor}&limit=20`
-      : "/api/messages?limit=20"
+      ? `/api/messages?cursor=${cursor}&limit=30`
+      : "/api/messages?limit=30"
 
     const res = await fetch(url)
     const data: MessagesResponse = await res.json()
@@ -62,6 +62,7 @@ export function ChatProvider({ currentUserId, children }: ChatProviderProps) {
         id: `local-${Date.now()}`,
         userId: currentUserId,
         userName: "Vos",
+        avatarUrl: "https://i.pravatar.cc/150?u=user-1",
         text,
         timestamp: new Date().toISOString(),
       }

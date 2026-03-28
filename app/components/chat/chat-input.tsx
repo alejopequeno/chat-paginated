@@ -1,41 +1,41 @@
-"use client"
+"use client";
 
-import { useState, type KeyboardEvent } from "react"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import { useChatContext } from "@/app/hooks/use-chat-context"
+import { useState, type KeyboardEvent } from "react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useChatContext } from "@/app/hooks/use-chat-context";
 
 export function ChatInput() {
-  const [text, setText] = useState("")
-  const { actions, meta } = useChatContext()
+  const [text, setText] = useState("");
+  const { actions, meta } = useChatContext();
 
   function handleSend() {
-    const trimmed = text.trim()
-    if (!trimmed) return
+    const trimmed = text.trim();
+    if (!trimmed) return;
 
-    actions.sendMessage(trimmed)
-    setText("")
+    actions.sendMessage(trimmed);
+    setText("");
 
     // Auto-scroll to bottom (in column-reverse, scrollTop 0 = visual bottom)
     requestAnimationFrame(() => {
-      const container = meta.containerRef.current
+      const container = meta.containerRef.current;
       if (container) {
-        container.scrollTop = container.scrollHeight
+        container.scrollTop = 0;
       }
-    })
+    });
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault()
-      handleSend()
+      e.preventDefault();
+      handleSend();
     }
   }
 
   return (
-    <div className="flex shrink-0 items-center gap-2 border-t px-4 py-2.5">
+    <div className="flex shrink-0 items-center gap-2 border-t p-4">
       <Input
-        className="rounded-full"
+        className="rounded-full h-full"
         placeholder="Type a message..."
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -62,5 +62,5 @@ export function ChatInput() {
         </svg>
       </Button>
     </div>
-  )
+  );
 }

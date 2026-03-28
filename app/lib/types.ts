@@ -2,6 +2,7 @@ export interface Message {
   id: string
   userId: string
   userName: string
+  avatarUrl: string
   text: string
   timestamp: string // ISO 8601
 }

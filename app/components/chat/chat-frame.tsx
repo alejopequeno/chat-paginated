@@ -1,7 +1,7 @@
-import { Card } from "@/components/ui/card"
+import { Card } from "@/components/ui/card";
 
 interface ChatFrameProps {
-  children: React.ReactNode
+  children: React.ReactNode;
 }
 
 export function ChatFrame({ children }: ChatFrameProps) {
@@ -9,5 +9,5 @@ export function ChatFrame({ children }: ChatFrameProps) {
     <Card className="mx-auto flex h-[600px] w-full max-w-2xl flex-col overflow-hidden">
       {children}
     </Card>
-  )
+  );
 }

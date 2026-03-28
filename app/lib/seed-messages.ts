@@ -1,11 +1,11 @@
 import type { Message } from "./types"
 
 const USERS = [
-  { id: "user-1", name: "Vos" },
-  { id: "user-2", name: "Eliseo" },
-  { id: "user-3", name: "Jayne" },
-  { id: "user-4", name: "Nikita" },
-  { id: "user-5", name: "Lew" },
+  { id: "user-1", name: "Vos", avatar: "https://i.pravatar.cc/150?u=user-1" },
+  { id: "user-2", name: "Eliseo", avatar: "https://i.pravatar.cc/150?u=user-2" },
+  { id: "user-3", name: "Jayne", avatar: "https://i.pravatar.cc/150?u=user-3" },
+  { id: "user-4", name: "Nikita", avatar: "https://i.pravatar.cc/150?u=user-4" },
+  { id: "user-5", name: "Lew", avatar: "https://i.pravatar.cc/150?u=user-5" },
 ]
 
 const TEXTS = [
@@ -62,22 +62,45 @@ function seededRandom(seed: number): () => number {
 function generateMessages(): Message[] {
   const random = seededRandom(42)
   const messages: Message[] = []
-  const now = new Date("2026-03-28T12:00:00Z")
+  const now = new Date("2026-03-28T06:00:00Z")
   let currentTime = new Date(now.getTime() - 200 * 5 * 60 * 1000)
 
-  for (let i = 0; i < 200; i++) {
-    const isOwnMessage = random() < 0.3
-    const user = isOwnMessage
-      ? USERS[0]
-      : USERS[1 + Math.floor(random() * (USERS.length - 1))]
+  let burstRemaining = 0
+  let burstUser = USERS[0]
 
-    const intervalMs = (1 + Math.floor(random() * 14)) * 60 * 1000
+  for (let i = 0; i < 200; i++) {
+    let user: typeof USERS[number]
+    let intervalMs: number
+
+    if (burstRemaining > 0) {
+      // Continue burst: same user, 5-30 seconds apart
+      user = burstUser
+      intervalMs = (5 + Math.floor(random() * 25)) * 1000
+      burstRemaining--
+    } else {
+      // Normal message or start a new burst
+      const isOwnMessage = random() < 0.3
+      user = isOwnMessage
+        ? USERS[0]
+        : USERS[1 + Math.floor(random() * (USERS.length - 1))]
+
+      // 40% chance to start a burst of 2-4 messages
+      if (random() < 0.4) {
+        burstRemaining = 1 + Math.floor(random() * 3)
+        burstUser = user
+        intervalMs = (1 + Math.floor(random() * 5)) * 60 * 1000
+      } else {
+        intervalMs = (1 + Math.floor(random() * 14)) * 60 * 1000
+      }
+    }
+
     currentTime = new Date(currentTime.getTime() + intervalMs)
 
     messages.push({
       id: `msg-${String(i + 1).padStart(3, "0")}`,
       userId: user.id,
       userName: user.name,
+      avatarUrl: user.avatar,
       text: TEXTS[Math.floor(random() * TEXTS.length)],
       timestamp: currentTime.toISOString(),
     })

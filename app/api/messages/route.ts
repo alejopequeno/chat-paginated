@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server"
 import { SEED_MESSAGES } from "@/app/lib/seed-messages"
 import type { MessagesResponse } from "@/app/lib/types"
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = 30
 
 // Messages sorted newest first
 const sortedMessages = [...SEED_MESSAGES].sort(
@@ -18,7 +18,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   )
 
   // Simulate network latency
-  await new Promise((resolve) => setTimeout(resolve, 300))
+  await new Promise((resolve) => setTimeout(resolve, 100))
 
   let startIndex = 0
 

@@ -1,8 +1,6 @@
 import type { Message, ChatRenderItem, BubblePosition } from "./types"
 import { formatDateSeparator } from "./format-date-separator"
 
-const ONE_MINUTE_MS = 60_000
-
 function getDateKey(timestamp: string): string {
   const d = new Date(timestamp)
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
@@ -31,21 +29,16 @@ export function groupMessages(messages: Message[]): ChatRenderItem[] {
       items.push({ type: "separator", label: formatDateSeparator(msg.timestamp) })
     }
 
-    // Determine grouping with previous message
+    // Group breaks only when sender changes (not by time)
     const groupedWithPrev =
       prev !== undefined &&
       prev.userId === msg.userId &&
-      getDateKey(prev.timestamp) === msgDateKey &&
-      new Date(msg.timestamp).getTime() - new Date(prev.timestamp).getTime() <
-        ONE_MINUTE_MS
+      getDateKey(prev.timestamp) === msgDateKey
 
-    // Determine grouping with next message
     const groupedWithNext =
       next !== undefined &&
       next.userId === msg.userId &&
-      getDateKey(next.timestamp) === getDateKey(msg.timestamp) &&
-      new Date(next.timestamp).getTime() - new Date(msg.timestamp).getTime() <
-        ONE_MINUTE_MS
+      getDateKey(next.timestamp) === msgDateKey
 
     let position: BubblePosition
     if (!groupedWithPrev && !groupedWithNext) position = "single"
