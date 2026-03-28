@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect, useRef, useCallback } from "react"
 import { useChatContext } from "@/app/hooks/use-chat-context"
 import { groupMessages } from "@/app/lib/group-messages"
-import { ChatLoading } from "./chat-loading"
 import { ChatBubble } from "./chat-bubble"
 import { ChatDateSeparator } from "./chat-date-separator"
 
@@ -29,7 +28,6 @@ export function ChatMessages() {
     const track = () => {
       const container = meta.containerRef.current
       if (container && isTrackingRef.current) {
-        // In column-reverse, scrollTop is 0 at bottom and negative going up
         distanceFromBottomRef.current = -container.scrollTop
         rafIdRef.current = requestAnimationFrame(track)
       }
@@ -113,26 +111,33 @@ export function ChatMessages() {
   }, [state.isLoadingOlder, connectObserver])
 
   return (
-    <div
-      ref={meta.containerRef}
-      className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 pb-4"
-    >
-      <div className="flex flex-col">
-        <div ref={sentinelRef} className="h-px" />
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {state.isLoadingOlder && (
+        <div className="absolute inset-x-0 top-0 z-10 flex justify-center py-2">
+          <div className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground shadow-sm">
+            Loading...
+          </div>
+        </div>
+      )}
+      <div
+        ref={meta.containerRef}
+        className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 pb-4"
+      >
+        <div className="flex flex-col">
+          <div ref={sentinelRef} className="h-px" />
 
-        {state.isLoadingOlder && <ChatLoading />}
-
-        {items.map((item, index) =>
-          item.type === "separator" ? (
-            <ChatDateSeparator key={`sep-${index}`} label={item.label} />
-          ) : (
-            <ChatBubble
-              key={item.message.id}
-              message={item.message}
-              position={item.position}
-            />
-          )
-        )}
+          {items.map((item, index) =>
+            item.type === "separator" ? (
+              <ChatDateSeparator key={`sep-${index}`} label={item.label} />
+            ) : (
+              <ChatBubble
+                key={item.message.id}
+                message={item.message}
+                position={item.position}
+              />
+            )
+          )}
+        </div>
       </div>
     </div>
   )
