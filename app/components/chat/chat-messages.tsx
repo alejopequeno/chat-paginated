@@ -12,34 +12,35 @@ export function ChatMessages() {
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const observerRef = useRef<IntersectionObserver | null>(null)
   const prevScrollHeightRef = useRef<number>(0)
-  const wasLoadingRef = useRef(false)
+  const isLoadingOlderRef = useRef(false)
+  const hasInitializedRef = useRef(false)
 
   const items = groupMessages(state.messages)
 
-  // Scroll compensation: after older messages are prepended, restore position
+  // Track when loadOlder is triggered (not initial load)
   useLayoutEffect(() => {
     const container = meta.containerRef.current
     if (!container) return
 
-    // If we just finished loading (wasLoading=true, now isLoading=false),
-    // compensate the scroll position for the new content height
-    if (wasLoadingRef.current && !state.isLoadingOlder) {
+    // Skip compensation on initial load — we want column-reverse to
+    // naturally position scroll at the bottom
+    if (!hasInitializedRef.current) {
+      if (!state.isLoadingOlder && state.messages.length > 0) {
+        hasInitializedRef.current = true
+      }
+      return
+    }
+
+    // Compensate scroll after older messages finish loading
+    if (isLoadingOlderRef.current && !state.isLoadingOlder) {
       const newScrollHeight = container.scrollHeight
       const delta = newScrollHeight - prevScrollHeightRef.current
       if (delta > 0) {
-        // In column-reverse, scrollTop is negative (or 0 at bottom).
-        // Adding content at the top increases scrollHeight.
-        // We need to adjust scrollTop by the delta to stay in place.
         container.scrollTop = container.scrollTop - delta
       }
     }
 
-    wasLoadingRef.current = state.isLoadingOlder
-
-    // Save scroll height before the next load
-    if (state.isLoadingOlder) {
-      prevScrollHeightRef.current = container.scrollHeight
-    }
+    isLoadingOlderRef.current = state.isLoadingOlder
   }, [state.isLoadingOlder, state.messages, meta])
 
   // Set up IntersectionObserver for infinite scroll
@@ -53,10 +54,10 @@ export function ChatMessages() {
     observerRef.current = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
-          // Save scroll height right before triggering load
           const container = meta.containerRef.current
           if (container) {
             prevScrollHeightRef.current = container.scrollHeight
+            isLoadingOlderRef.current = true
           }
           actions.loadOlder()
         }
