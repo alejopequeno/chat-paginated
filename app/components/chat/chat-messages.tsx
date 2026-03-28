@@ -12,71 +12,88 @@ export function ChatMessages() {
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const observerRef = useRef<IntersectionObserver | null>(null)
   const prevScrollHeightRef = useRef<number>(0)
-  const isLoadingOlderRef = useRef(false)
-  const hasInitializedRef = useRef(false)
+  const isCompensatingRef = useRef(false)
+  const pageCountRef = useRef(0)
 
   const items = groupMessages(state.messages)
 
-  // Track when loadOlder is triggered (not initial load)
+  // Track page loads for distinguishing initial vs subsequent
+  useEffect(() => {
+    if (!state.isLoadingOlder) {
+      pageCountRef.current += 1
+    }
+  }, [state.isLoadingOlder])
+
+  // Scroll compensation after older messages are prepended
   useLayoutEffect(() => {
     const container = meta.containerRef.current
     if (!container) return
 
-    // Skip compensation on initial load — we want column-reverse to
-    // naturally position scroll at the bottom
-    if (!hasInitializedRef.current) {
-      if (!state.isLoadingOlder && state.messages.length > 0) {
-        hasInitializedRef.current = true
-      }
-      return
-    }
-
-    // Compensate scroll after older messages finish loading
-    if (isLoadingOlderRef.current && !state.isLoadingOlder) {
-      const newScrollHeight = container.scrollHeight
-      const delta = newScrollHeight - prevScrollHeightRef.current
+    // Only compensate after page 1 (not initial load)
+    if (
+      !state.isLoadingOlder &&
+      prevScrollHeightRef.current > 0 &&
+      pageCountRef.current > 1
+    ) {
+      const delta = container.scrollHeight - prevScrollHeightRef.current
       if (delta > 0) {
+        isCompensatingRef.current = true
         container.scrollTop = container.scrollTop - delta
+        prevScrollHeightRef.current = 0
+
+        // Re-enable observer after browser paints the compensated position
+        requestAnimationFrame(() => {
+          isCompensatingRef.current = false
+        })
       }
     }
+  }, [state.messages, state.isLoadingOlder, meta])
 
-    isLoadingOlderRef.current = state.isLoadingOlder
-  }, [state.isLoadingOlder, state.messages, meta])
-
-  // Set up IntersectionObserver for infinite scroll
-  const setupObserver = useCallback(() => {
+  const connectObserver = useCallback(() => {
     if (observerRef.current) {
       observerRef.current.disconnect()
     }
 
-    if (!state.hasOlderMessages || state.isLoadingOlder) return
+    const container = meta.containerRef.current
+    const sentinel = sentinelRef.current
+    if (!container || !sentinel || !state.hasOlderMessages) return
 
     observerRef.current = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) {
-          const container = meta.containerRef.current
-          if (container) {
-            prevScrollHeightRef.current = container.scrollHeight
-            isLoadingOlderRef.current = true
-          }
-          actions.loadOlder()
+        // Don't trigger while loading or compensating scroll
+        if (state.isLoadingOlder || isCompensatingRef.current) return
+        if (!entries[0].isIntersecting) return
+
+        const el = meta.containerRef.current
+        if (el) {
+          prevScrollHeightRef.current = el.scrollHeight
         }
+        actions.loadOlder()
       },
       {
-        root: meta.containerRef.current,
+        root: container,
         rootMargin: "200px",
       }
     )
 
-    if (sentinelRef.current) {
-      observerRef.current.observe(sentinelRef.current)
-    }
+    observerRef.current.observe(sentinel)
   }, [state.hasOlderMessages, state.isLoadingOlder, actions, meta])
 
+  // Reconnect observer only when not loading
   useEffect(() => {
-    setupObserver()
-    return () => observerRef.current?.disconnect()
-  }, [setupObserver])
+    if (state.isLoadingOlder || isCompensatingRef.current) {
+      // Disconnect while loading to prevent re-triggers
+      observerRef.current?.disconnect()
+      return
+    }
+
+    // Small delay to let scroll compensation settle before reconnecting
+    const timer = setTimeout(connectObserver, 100)
+    return () => {
+      clearTimeout(timer)
+      observerRef.current?.disconnect()
+    }
+  }, [state.isLoadingOlder, connectObserver])
 
   return (
     <div
