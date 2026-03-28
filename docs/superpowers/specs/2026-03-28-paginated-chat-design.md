@@ -20,9 +20,14 @@ app/
     chat-frame.tsx                -> Visual container (shadcn Card)
     chat-header.tsx               -> Header with title
     chat-messages.tsx             -> Message list with reverse scroll + IntersectionObserver
-    chat-bubble.tsx               -> Individual bubble (own vs other alignment)
+    chat-bubble.tsx               -> Individual bubble (own vs other alignment, grouped radius)
+    chat-date-separator.tsx       -> Centered date pill (Today, Yesterday, or formatted date)
     chat-input.tsx                -> Input + send button
     chat-loading.tsx              -> Skeleton loading state for older messages
+
+  lib/
+    group-messages.ts             -> Pure function: flat messages -> grouped structure
+    format-date-separator.ts      -> Pure function: timestamp -> "Today" | "Yesterday" | "Mar 27"
 
   hooks/
     use-chat-context.ts           -> Hook to consume ChatContext
@@ -113,7 +118,7 @@ interface MessagesResponse {
 
 ### Visual Style
 
-Light minimal (WhatsApp/iMessage style). Bubbles with asymmetric border radius, no avatars.
+Light minimal (WhatsApp/iMessage style). Bubbles with asymmetric border radius, no avatars. Message grouping with WhatsApp-style spacing and radius changes.
 
 ### Chat.Frame
 
@@ -132,13 +137,44 @@ Light minimal (WhatsApp/iMessage style). Bubbles with asymmetric border radius, 
 - Sentinel element (invisible div) at the top triggers `loadOlder` via `IntersectionObserver`
 - `rootMargin: '200px'` to trigger slightly before reaching the top
 - Observer disabled while `isLoadingOlder === true` to prevent duplicate fetches
+- Renders grouped messages with date separators between days
 
 ### Chat.Bubble
 
-- **Own messages (right):** Blue background (`bg-blue-600`), white text, `border-radius: 16px 0 16px 16px`
-- **Other messages (left):** Light gray background (`bg-gray-100`), dark text, `border-radius: 0 16px 16px 16px`
-- Sender name above bubble (only for other users' messages)
-- Small timestamp below bubble
+Receives a `position` prop (`single` | `first` | `middle` | `last`) that controls border-radius and spacing.
+
+**Border-radius by position:**
+
+| Position | Other (left) | Own (right) |
+|----------|-------------|-------------|
+| Single   | `0 16 16 16` | `16 0 16 16` |
+| First    | `0 16 16 4`  | `16 0 4 16`  |
+| Middle   | `4 16 16 4`  | `16 4 4 16`  |
+| Last     | `4 16 16 16` | `16 4 16 16` |
+
+**Spacing:**
+- 2px gap between messages in the same group
+- 12px gap between different groups
+
+**Content rules:**
+- Sender name: only on `first` or `single` (other users only)
+- Timestamp: on every message, inline bottom-right inside the bubble
+
+### Chat.DateSeparator
+
+- Centered pill with date text
+- Shows "Today", "Yesterday", or formatted date (e.g., "Mar 27, 2026")
+- Appears between messages from different days
+- Also breaks message groups (a date separator always starts a new group)
+
+### Message Grouping Logic (`lib/group-messages.ts`)
+
+Pure function that takes a flat `Message[]` and returns a structured array of render items (either a message with position metadata or a date separator).
+
+A group breaks when:
+1. **Sender changes** between consecutive messages
+2. **Time gap > 1 minute** between consecutive messages from the same sender
+3. **Date boundary crossed** (inserts a date separator, which also breaks the group)
 
 ### Chat.Input
 
