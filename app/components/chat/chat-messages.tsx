@@ -11,48 +11,83 @@ export function ChatMessages() {
   const { state, actions, meta } = useChatContext()
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const observerRef = useRef<IntersectionObserver | null>(null)
-  const prevScrollHeightRef = useRef<number>(0)
-  const isCompensatingRef = useRef(false)
-  const pageCountRef = useRef(0)
+
+  // Scroll position tracking
+  const savedScrollTopRef = useRef<number | null>(null)
+  const savedScrollHeightRef = useRef<number>(0)
+  const rafIdRef = useRef<number>(0)
+  const isTrackingRef = useRef(false)
+  const hasLoadedFirstPageRef = useRef(false)
 
   const items = groupMessages(state.messages)
 
-  // Track page loads for distinguishing initial vs subsequent
-  useEffect(() => {
-    if (!state.isLoadingOlder) {
-      pageCountRef.current += 1
-    }
-  }, [state.isLoadingOlder])
+  // Continuously track scroll position while loading
+  const startTracking = useCallback(() => {
+    if (isTrackingRef.current) return
+    isTrackingRef.current = true
 
-  // Scroll compensation after older messages are prepended
-  useLayoutEffect(() => {
-    const container = meta.containerRef.current
-    if (!container) return
-
-    // Only compensate after page 1 (not initial load)
-    if (
-      !state.isLoadingOlder &&
-      prevScrollHeightRef.current > 0 &&
-      pageCountRef.current > 1
-    ) {
-      const delta = container.scrollHeight - prevScrollHeightRef.current
-      if (delta > 0) {
-        isCompensatingRef.current = true
-        container.scrollTop = container.scrollTop - delta
-        prevScrollHeightRef.current = 0
-
-        // Re-enable observer after browser paints the compensated position
-        requestAnimationFrame(() => {
-          isCompensatingRef.current = false
-        })
+    const track = () => {
+      const container = meta.containerRef.current
+      if (container && isTrackingRef.current) {
+        savedScrollTopRef.current = container.scrollTop
+        rafIdRef.current = requestAnimationFrame(track)
       }
     }
-  }, [state.messages, state.isLoadingOlder, meta])
 
-  const connectObserver = useCallback(() => {
-    if (observerRef.current) {
-      observerRef.current.disconnect()
+    // Save initial scroll height before new content arrives
+    const container = meta.containerRef.current
+    if (container) {
+      savedScrollHeightRef.current = container.scrollHeight
+      savedScrollTopRef.current = container.scrollTop
     }
+
+    rafIdRef.current = requestAnimationFrame(track)
+  }, [meta])
+
+  const stopTracking = useCallback(() => {
+    isTrackingRef.current = false
+    cancelAnimationFrame(rafIdRef.current)
+  }, [])
+
+  // Start/stop tracking when loading state changes
+  useEffect(() => {
+    if (state.isLoadingOlder && hasLoadedFirstPageRef.current) {
+      startTracking()
+    }
+    return () => stopTracking()
+  }, [state.isLoadingOlder, startTracking, stopTracking])
+
+  // After new messages render, restore scroll position
+  useLayoutEffect(() => {
+    if (!hasLoadedFirstPageRef.current) {
+      // First page just loaded — let column-reverse handle positioning
+      if (!state.isLoadingOlder && state.messages.length > 0) {
+        hasLoadedFirstPageRef.current = true
+      }
+      return
+    }
+
+    if (
+      !state.isLoadingOlder &&
+      savedScrollTopRef.current !== null &&
+      savedScrollHeightRef.current > 0
+    ) {
+      const container = meta.containerRef.current
+      if (container) {
+        const delta = container.scrollHeight - savedScrollHeightRef.current
+        container.scrollTop = savedScrollTopRef.current - delta
+      }
+
+      // Reset
+      stopTracking()
+      savedScrollTopRef.current = null
+      savedScrollHeightRef.current = 0
+    }
+  }, [state.isLoadingOlder, state.messages, meta, stopTracking])
+
+  // IntersectionObserver for triggering load
+  const connectObserver = useCallback(() => {
+    observerRef.current?.disconnect()
 
     const container = meta.containerRef.current
     const sentinel = sentinelRef.current
@@ -60,35 +95,25 @@ export function ChatMessages() {
 
     observerRef.current = new IntersectionObserver(
       (entries) => {
-        // Don't trigger while loading or compensating scroll
-        if (state.isLoadingOlder || isCompensatingRef.current) return
-        if (!entries[0].isIntersecting) return
-
-        const el = meta.containerRef.current
-        if (el) {
-          prevScrollHeightRef.current = el.scrollHeight
+        if (state.isLoadingOlder) return
+        if (entries[0].isIntersecting) {
+          actions.loadOlder()
         }
-        actions.loadOlder()
       },
-      {
-        root: container,
-        rootMargin: "200px",
-      }
+      { root: container, rootMargin: "200px" }
     )
 
     observerRef.current.observe(sentinel)
   }, [state.hasOlderMessages, state.isLoadingOlder, actions, meta])
 
-  // Reconnect observer only when not loading
   useEffect(() => {
-    if (state.isLoadingOlder || isCompensatingRef.current) {
-      // Disconnect while loading to prevent re-triggers
+    if (state.isLoadingOlder) {
       observerRef.current?.disconnect()
       return
     }
 
-    // Small delay to let scroll compensation settle before reconnecting
-    const timer = setTimeout(connectObserver, 100)
+    // Delay reconnect so scroll compensation settles first
+    const timer = setTimeout(connectObserver, 150)
     return () => {
       clearTimeout(timer)
       observerRef.current?.disconnect()
@@ -101,7 +126,6 @@ export function ChatMessages() {
       className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto px-4 pb-4"
     >
       <div className="flex flex-col">
-        {/* Sentinel for loading older messages */}
         <div ref={sentinelRef} className="h-px" />
 
         {state.isLoadingOlder && <ChatLoading />}
