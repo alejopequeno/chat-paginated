@@ -4,14 +4,11 @@ import { useEffect, useRef, useCallback } from "react"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useChatContext } from "@/app/hooks/use-chat-context"
 import { groupMessages } from "@/app/lib/group-messages"
-import type { ChatRenderItem } from "@/app/lib/types"
 import { ChatLoading } from "./chat-loading"
+import { ChatBubble } from "./chat-bubble"
+import { ChatDateSeparator } from "./chat-date-separator"
 
-interface ChatMessagesProps {
-  children: (item: ChatRenderItem) => React.ReactNode
-}
-
-export function ChatMessages({ children }: ChatMessagesProps) {
+export function ChatMessages() {
   const { state, actions, meta } = useChatContext()
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const observerRef = useRef<IntersectionObserver | null>(null)
@@ -57,11 +54,17 @@ export function ChatMessages({ children }: ChatMessagesProps) {
 
           {state.isLoadingOlder && <ChatLoading />}
 
-          {items.map((item, index) => (
-            <div key={item.type === "message" ? item.message.id : `sep-${index}`}>
-              {children(item)}
-            </div>
-          ))}
+          {items.map((item, index) =>
+            item.type === "separator" ? (
+              <ChatDateSeparator key={`sep-${index}`} label={item.label} />
+            ) : (
+              <ChatBubble
+                key={item.message.id}
+                message={item.message}
+                position={item.position}
+              />
+            )
+          )}
         </div>
       </div>
     </ScrollArea>
