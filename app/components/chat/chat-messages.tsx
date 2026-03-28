@@ -18,6 +18,7 @@ export function ChatMessages() {
   const rafIdRef = useRef<number>(0)
   const isTrackingRef = useRef(false)
   const hasLoadedFirstPageRef = useRef(false)
+  const wheelBlockerRef = useRef<((e: WheelEvent) => void) | null>(null)
 
   const items = groupMessages(state.messages)
 
@@ -74,8 +75,37 @@ export function ChatMessages() {
 
     if (!state.isLoadingOlder && distanceFromBottomRef.current !== null) {
       if (container) {
-        const corrected = distanceFromBottomRef.current - skeletonHeightRef.current
-        container.scrollTop = -corrected
+        const target = -distanceFromBottomRef.current
+
+        // Brief overflow:hidden to absorb the first inertia burst
+        container.style.overflow = "hidden"
+        container.scrollTop = target
+        console.log("[RESTORE]", { target })
+
+        requestAnimationFrame(() => {
+          container.style.overflow = ""
+          container.scrollTop = target
+          console.log("[FRAME_1]", { scrollTop: container.scrollTop })
+
+          // Absorb residual inertia — only correct upward drift (negative),
+          // stop if user starts scrolling down (positive drift or large jump)
+          let prevDrift = 0
+          let f = 0
+          const absorb = () => {
+            f++
+            const drift = container.scrollTop - target
+            // Only correct if drifting up (inertia) and not accelerating (user input)
+            if (drift < -0.5 && Math.abs(drift) <= Math.abs(prevDrift) + 20) {
+              container.scrollTop = target
+              prevDrift = drift
+              if (f < 20) requestAnimationFrame(absorb)
+              else console.log("[DONE_MAX]", { f })
+            } else {
+              console.log("[STOPPED]", { f, drift, prevDrift, reason: drift >= -0.5 ? "stable" : "user_input" })
+            }
+          }
+          requestAnimationFrame(absorb)
+        })
       }
 
       stopTracking()
@@ -130,17 +160,11 @@ export function ChatMessages() {
   return (
     <div
       ref={meta.containerRef}
-      className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 pb-4"
-      style={{ overflowAnchor: "none" }}
+      className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 pb-4 [overflow-anchor:none] scrollbar-none"
     >
-      <div className="flex flex-col">
+      <div className="flex flex-col [overflow-anchor:none]">
         <div ref={sentinelRef} className="h-px" />
 
-        {state.isLoadingOlder && (
-          <div ref={skeletonRef}>
-            <ChatLoading />
-          </div>
-        )}
 
         {items.map((item, index) =>
           item.type === "separator" ? (
