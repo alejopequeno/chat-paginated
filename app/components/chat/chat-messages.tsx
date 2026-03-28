@@ -12,9 +12,9 @@ export function ChatMessages() {
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const observerRef = useRef<IntersectionObserver | null>(null)
 
-  // Scroll position tracking
-  const savedScrollTopRef = useRef<number | null>(null)
-  const savedScrollHeightRef = useRef<number>(0)
+  // Scroll position tracking — we track distance from bottom because
+  // it stays stable when content is added above
+  const distanceFromBottomRef = useRef<number | null>(null)
   const rafIdRef = useRef<number>(0)
   const isTrackingRef = useRef(false)
   const hasLoadedFirstPageRef = useRef(false)
@@ -29,16 +29,16 @@ export function ChatMessages() {
     const track = () => {
       const container = meta.containerRef.current
       if (container && isTrackingRef.current) {
-        savedScrollTopRef.current = container.scrollTop
+        distanceFromBottomRef.current =
+          container.scrollHeight - container.scrollTop - container.clientHeight
         rafIdRef.current = requestAnimationFrame(track)
       }
     }
 
-    // Save initial scroll height before new content arrives
     const container = meta.containerRef.current
     if (container) {
-      savedScrollHeightRef.current = container.scrollHeight
-      savedScrollTopRef.current = container.scrollTop
+      distanceFromBottomRef.current =
+        container.scrollHeight - container.scrollTop - container.clientHeight
     }
 
     rafIdRef.current = requestAnimationFrame(track)
@@ -67,21 +67,16 @@ export function ChatMessages() {
       return
     }
 
-    if (
-      !state.isLoadingOlder &&
-      savedScrollTopRef.current !== null &&
-      savedScrollHeightRef.current > 0
-    ) {
+    if (!state.isLoadingOlder && distanceFromBottomRef.current !== null) {
       const container = meta.containerRef.current
       if (container) {
-        const delta = container.scrollHeight - savedScrollHeightRef.current
-        container.scrollTop = savedScrollTopRef.current - delta
+        // Restore: place the user at the same distance from the bottom
+        container.scrollTop =
+          container.scrollHeight - container.clientHeight - distanceFromBottomRef.current
       }
 
-      // Reset
       stopTracking()
-      savedScrollTopRef.current = null
-      savedScrollHeightRef.current = 0
+      distanceFromBottomRef.current = null
     }
   }, [state.isLoadingOlder, state.messages, meta, stopTracking])
 
