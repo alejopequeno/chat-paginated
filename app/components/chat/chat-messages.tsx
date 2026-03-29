@@ -77,34 +77,15 @@ export function ChatMessages() {
       if (container) {
         const target = -distanceFromBottomRef.current
 
-        // Brief overflow:hidden to absorb the first inertia burst
+        // overflow:hidden for 1 frame kills the big inertia burst
+        // without being long enough to feel like a freeze
         container.style.overflow = "hidden"
         container.scrollTop = target
-        console.log("[RESTORE]", { target })
 
         requestAnimationFrame(() => {
           container.style.overflow = ""
           container.scrollTop = target
-          console.log("[FRAME_1]", { scrollTop: container.scrollTop })
-
-          // Absorb residual inertia — only correct upward drift (negative),
-          // stop if user starts scrolling down (positive drift or large jump)
-          let prevDrift = 0
-          let f = 0
-          const absorb = () => {
-            f++
-            const drift = container.scrollTop - target
-            // Only correct if drifting up (inertia) and not accelerating (user input)
-            if (drift < -0.5 && Math.abs(drift) <= Math.abs(prevDrift) + 20) {
-              container.scrollTop = target
-              prevDrift = drift
-              if (f < 20) requestAnimationFrame(absorb)
-              else console.log("[DONE_MAX]", { f })
-            } else {
-              console.log("[STOPPED]", { f, drift, prevDrift, reason: drift >= -0.5 ? "stable" : "user_input" })
-            }
-          }
-          requestAnimationFrame(absorb)
+          // Let remaining inertia flow naturally — don't fight the user
         })
       }
 
@@ -148,36 +129,36 @@ export function ChatMessages() {
     }
   }, [state.isLoadingOlder, connectObserver])
 
-  // Initial load — show centered loader
-  if (state.isLoadingOlder && state.messages.length === 0) {
-    return (
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        <ChatLoading />
-      </div>
-    )
-  }
+  const isInitialLoad = state.isLoadingOlder && state.messages.length === 0
 
   return (
     <div
       ref={meta.containerRef}
-      className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 pb-4 [overflow-anchor:none] scrollbar-none"
+      className={
+        isInitialLoad
+          ? "flex min-h-0 flex-1 items-center justify-center"
+          : "flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 pb-4 [overflow-anchor:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      }
     >
-      <div className="flex flex-col [overflow-anchor:none]">
-        <div ref={sentinelRef} className="h-px" />
+      {isInitialLoad ? (
+        <ChatLoading />
+      ) : (
+        <div className="flex flex-col [overflow-anchor:none]">
+          <div ref={sentinelRef} className="h-px" />
 
-
-        {items.map((item, index) =>
-          item.type === "separator" ? (
-            <ChatDateSeparator key={`sep-${index}`} label={item.label} />
-          ) : (
-            <ChatBubble
-              key={item.message.id}
-              message={item.message}
-              position={item.position}
-            />
-          )
-        )}
-      </div>
+          {items.map((item, index) =>
+            item.type === "separator" ? (
+              <ChatDateSeparator key={`sep-${index}`} label={item.label} />
+            ) : (
+              <ChatBubble
+                key={item.message.id}
+                message={item.message}
+                position={item.position}
+              />
+            )
+          )}
+        </div>
+      )}
     </div>
   )
 }
