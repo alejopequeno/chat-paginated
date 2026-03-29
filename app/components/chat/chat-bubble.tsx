@@ -51,7 +51,18 @@ export function ChatBubble({ message, position }: ChatBubbleProps) {
       data-msg-id={message.id}
     >
       {!isOwn && (
-        <div className="row-span-2 self-end pb-1" />
+        <div className="row-span-2 self-end pb-1">
+          {showAvatar && (
+            <Image
+              src={message.avatarUrl}
+              alt={message.userName}
+              width={28}
+              height={28}
+              className="rounded-full"
+              unoptimized
+            />
+          )}
+        </div>
       )}
       <div className={cn("flex flex-col", !isOwn && "col-start-2")}>
         {showName && (
